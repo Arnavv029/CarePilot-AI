@@ -1,4 +1,10 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || "/api")
+  .trim()
+  .replace(/\/+$/, "");
+const API_BASE =
+  /^https?:\/\//i.test(rawApiBase) && !rawApiBase.endsWith("/api")
+    ? `${rawApiBase}/api`
+    : rawApiBase;
 const TOKEN_STORAGE_KEY = "carepilot_auth_token";
 
 export function getAuthToken() {
@@ -49,10 +55,17 @@ async function request(path, options = {}) {
     ...(options.headers || {}),
   };
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error(
+      "Unable to reach the server. If the backend is waking up from sleep, please wait a few seconds and try again."
+    );
+  }
 
   if (response.status === 204) {
     return null;

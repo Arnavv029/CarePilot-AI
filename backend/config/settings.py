@@ -12,7 +12,7 @@ SECRET_KEY = os.getenv("SECRET_KEY", "dev-insecure-fallback-key")
 DEBUG = os.getenv("DEBUG", "True").lower() in ("true", "1", "yes")
 
 ALLOWED_HOSTS = [
-    host.strip()
+    host.strip().replace("https://", "").replace("http://", "").rstrip("/")
     for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
@@ -133,25 +133,43 @@ if HAS_WHITENOISE and not DEBUG:
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://care-pilot-ai-nine.vercel.app",
+]
+
 CORS_ALLOWED_ORIGINS = [
-    origin.strip()
+    origin.strip().rstrip("/")
     for origin in os.getenv(
         "CORS_ALLOWED_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173",
+        ",".join(DEFAULT_CORS_ORIGINS),
     ).split(",")
     if origin.strip()
 ]
 
+for _required_origin in DEFAULT_CORS_ORIGINS:
+    if _required_origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_required_origin)
+
 if RENDER_EXTERNAL_HOSTNAME:
-    render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}"
+    render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}".rstrip("/")
     if render_origin not in CORS_ALLOWED_ORIGINS:
         CORS_ALLOWED_ORIGINS.append(render_origin)
 
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://care-pilot-ai(-[a-z0-9-]+)?\.vercel\.app$",
+]
+
 CSRF_TRUSTED_ORIGINS = [
-    origin.strip()
+    origin.strip().rstrip("/")
     for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ] or list(CORS_ALLOWED_ORIGINS)
+
+for _trusted_origin in CORS_ALLOWED_ORIGINS:
+    if _trusted_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_trusted_origin)
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
