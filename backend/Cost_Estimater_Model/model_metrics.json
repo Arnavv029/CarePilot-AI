@@ -1,0 +1,19 @@
+{
+  "mae": 2674.4856604387282,
+  "rmse": 4204.318225937764,
+  "r2": 0.9549172913975059,
+  "train_rows": 8840,
+  "test_rows": 2210,
+  "random_state": 42,
+  "excluded_leakage_columns": [
+    "ICU_charges_inr",
+    "consultation_charges_inr",
+    "cost_estimate_status",
+    "diagnostic_charges_inr",
+    "medicine_charges_inr",
+    "other_charges_inr",
+    "procedure_charges_inr",
+    "room_charges_inr",
+    "synthetic_record_id"
+  ]
+}

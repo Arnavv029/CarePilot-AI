@@ -1,0 +1,14 @@
+{
+  "target": "suitability_score",
+  "split": "GroupShuffleSplit",
+  "group_column": "query_id",
+  "test_size": 0.2,
+  "random_state": 42,
+  "train_rows": 4000,
+  "test_rows": 1000,
+  "train_groups": 400,
+  "test_groups": 100,
+  "MAE": 1.4351031192594617,
+  "RMSE": 1.7974094917434207,
+  "R2": 0.9841216680776308
+}

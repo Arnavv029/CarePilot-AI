@@ -1,0 +1,27 @@
+# Python / Django
+backend/venv/
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+backend/db.sqlite3
+backend/.env
+backend/staticfiles/
+backend/frontend_build/
+
+# Standalone ML local training environments & oversized legacy joblib (>100MB)
+**/.venv/
+**/venv/
+Ml_Models/.venv/
+backend/Ml_Models/.venv/
+Cost_Estimater_Model/.venv/
+backend/Cost_Estimater_Model/.venv/
+Cost_Estimater_Model/*.joblib
+backend/Cost_Estimater_Model/*.joblib
+.vscode/
+
+# Node / React
+client/node_modules/
+client/dist/
+client/.env
+*.log
