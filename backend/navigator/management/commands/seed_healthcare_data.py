@@ -1,4 +1,7 @@
+import threading
+
 from django.core.management.base import BaseCommand
+from django.db import transaction
 from navigator.models import (
     Doctor,
     Facility,
@@ -7,6 +10,8 @@ from navigator.models import (
     MedicationOption,
     TreatmentCostDataset,
 )
+
+_SEED_LOCK = threading.Lock()
 
 SAMPLE_PROCEDURES = [
     {
@@ -662,43 +667,95 @@ SAMPLE_LAB_TESTS = [
 ]
 
 
+def ensure_healthcare_data_seeded(force: bool = False) -> dict[str, int]:
+    """
+    Idempotently seed Bhopal facilities, doctors, lab tests, procedures,
+    medications, and treatment cost datasets when tables are empty (or force=True).
+    """
+    with _SEED_LOCK:
+        need_procs = force or not MedicalProcedure.objects.exists()
+        need_meds = force or not MedicationOption.objects.exists()
+        need_facs = force or not Facility.objects.exists()
+        need_docs = force or not Doctor.objects.exists()
+        need_treatments = force or not TreatmentCostDataset.objects.exists()
+        need_labs = force or not LabTestCatalog.objects.exists()
+
+        if not any([need_procs, need_meds, need_facs, need_docs, need_treatments, need_labs]):
+            return {
+                "facilities": Facility.objects.count(),
+                "doctors": Doctor.objects.count(),
+                "treatments": TreatmentCostDataset.objects.count(),
+                "lab_tests": LabTestCatalog.objects.count(),
+            }
+
+        with transaction.atomic():
+            if force:
+                # Remove old synthetic non-Bhopal records and any stale doctors not in BHOPAL_DOCTORS
+                bhopal_doc_names = [d["name"] for d in BHOPAL_DOCTORS]
+                Doctor.objects.exclude(city__iexact="Bhopal").delete()
+                Doctor.objects.filter(city__iexact="Bhopal").exclude(
+                    name__in=bhopal_doc_names
+                ).delete()
+                Facility.objects.exclude(city__iexact="Bhopal").delete()
+
+            if need_procs:
+                for item in SAMPLE_PROCEDURES:
+                    MedicalProcedure.objects.update_or_create(
+                        name=item["name"], defaults=item
+                    )
+
+            if need_meds:
+                for item in SAMPLE_MEDICATIONS:
+                    MedicationOption.objects.update_or_create(
+                        brand_name=item["brand_name"], defaults=item
+                    )
+
+            facility_map = {}
+            if need_facs or need_docs:
+                for item in BHOPAL_FACILITIES:
+                    fac, _ = Facility.objects.update_or_create(
+                        name=item["name"], defaults=item
+                    )
+                    facility_map[fac.name] = fac
+
+            if need_docs:
+                for item in BHOPAL_DOCTORS:
+                    doc_data = dict(item)
+                    hospital_name = doc_data.pop("hospital_name")
+                    doc_data["hospital"] = facility_map[hospital_name]
+                    Doctor.objects.update_or_create(
+                        name=doc_data["name"], defaults=doc_data
+                    )
+
+            if need_treatments:
+                for item in SAMPLE_TREATMENTS:
+                    TreatmentCostDataset.objects.update_or_create(
+                        name=item["name"], defaults=item
+                    )
+
+            if need_labs:
+                for item in SAMPLE_LAB_TESTS:
+                    LabTestCatalog.objects.update_or_create(
+                        name=item["name"], defaults=item
+                    )
+
+        return {
+            "facilities": Facility.objects.count(),
+            "doctors": Doctor.objects.count(),
+            "treatments": TreatmentCostDataset.objects.count(),
+            "lab_tests": LabTestCatalog.objects.count(),
+        }
+
+
 class Command(BaseCommand):
     help = "Purge non-Bhopal seed data and populate Bhopal healthcare facilities, doctors, and tests."
 
     def handle(self, *args, **options):
-        # Remove ALL old synthetic non-Bhopal records and any stale doctors not in BHOPAL_DOCTORS
-        bhopal_doc_names = [d["name"] for d in BHOPAL_DOCTORS]
-        Doctor.objects.exclude(city__iexact="Bhopal").delete()
-        Doctor.objects.filter(city__iexact="Bhopal").exclude(name__in=bhopal_doc_names).delete()
-        Facility.objects.exclude(city__iexact="Bhopal").delete()
-
-        for item in SAMPLE_PROCEDURES:
-            MedicalProcedure.objects.update_or_create(name=item["name"], defaults=item)
-
-        for item in SAMPLE_MEDICATIONS:
-            MedicationOption.objects.update_or_create(brand_name=item["brand_name"], defaults=item)
-
-        facility_map = {}
-        for item in BHOPAL_FACILITIES:
-            fac, _ = Facility.objects.update_or_create(name=item["name"], defaults=item)
-            facility_map[fac.name] = fac
-
-        for item in BHOPAL_DOCTORS:
-            doc_data = dict(item)
-            hospital_name = doc_data.pop("hospital_name")
-            doc_data["hospital"] = facility_map[hospital_name]
-            Doctor.objects.update_or_create(name=doc_data["name"], defaults=doc_data)
-
-        for item in SAMPLE_TREATMENTS:
-            TreatmentCostDataset.objects.update_or_create(name=item["name"], defaults=item)
-
-        for item in SAMPLE_LAB_TESTS:
-            LabTestCatalog.objects.update_or_create(name=item["name"], defaults=item)
-
+        counts = ensure_healthcare_data_seeded(force=True)
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seeded Bhopal healthcare data: {len(BHOPAL_FACILITIES)} Bhopal facilities, "
-                f"{len(BHOPAL_DOCTORS)} Bhopal doctors, {len(SAMPLE_TREATMENTS)} treatments, "
-                f"{len(SAMPLE_LAB_TESTS)} lab tests."
+                f"Seeded Bhopal healthcare data: {counts['facilities']} Bhopal facilities, "
+                f"{counts['doctors']} Bhopal doctors, {counts['treatments']} treatments, "
+                f"{counts['lab_tests']} lab tests."
             )
         )

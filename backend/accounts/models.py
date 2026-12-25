@@ -21,7 +21,7 @@ class UserProfile(models.Model):
     oop_max_remaining = models.DecimalField(
         max_digits=10, decimal_places=2, null=True, blank=True
     )
-    preferred_network = models.CharField(max_length=60, default="In-Network")
+    preferred_network = models.CharField(max_length=60, blank=True, default="")
 
     # Consent-based basic health profile
     age = models.PositiveSmallIntegerField(null=True, blank=True)

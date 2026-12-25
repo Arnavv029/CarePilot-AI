@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: bash build.sh
-    startCommand: cd backend && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    startCommand: cd backend && python manage.py migrate --no-input && python manage.py seed_healthcare_data && python manage.py seed_schemes && python manage.py seed_insurance && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
     healthCheckPath: /api/health/
     envVars:
       - key: PYTHON_VERSION
@@ -23,11 +23,3 @@ services:
         sync: false
       - key: RAZORPAY_KEY_SECRET
         sync: false
-      - key: DATABASE_URL
-        fromDatabase:
-          name: carepilot-db
-          property: connectionString
-
-databases:
-  - name: carepilot-db
-    plan: free

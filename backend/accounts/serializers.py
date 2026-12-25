@@ -1,6 +1,7 @@
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Q
 from rest_framework import serializers
 
 from .models import UserProfile
@@ -47,12 +48,14 @@ class RegisterSerializer(serializers.Serializer):
         max_length=80, required=False, allow_blank=True, default=""
     )
     preferred_network = serializers.CharField(
-        max_length=60, required=False, allow_blank=True, default="In-Network"
+        max_length=60, required=False, allow_blank=True, default=""
     )
 
     def validate_email(self, value: str) -> str:
         normalized = value.strip().lower()
-        if User.objects.filter(email__iexact=normalized).exists():
+        if User.objects.filter(
+            Q(email__iexact=normalized) | Q(username__iexact=normalized)
+        ).exists():
             raise serializers.ValidationError("An account with this email already exists.")
         return normalized
 
@@ -71,7 +74,7 @@ class RegisterSerializer(serializers.Serializer):
         last_name = parts[1] if len(parts) > 1 else ""
 
         user = User.objects.create_user(
-            username=email,
+            username=email[:150],
             email=email,
             password=validated_data["password"],
             first_name=first_name,
@@ -81,8 +84,7 @@ class RegisterSerializer(serializers.Serializer):
             user=user,
             full_name=full_name,
             insurance_plan_type=validated_data.get("insurance_plan_type", "").strip(),
-            preferred_network=validated_data.get("preferred_network", "In-Network")
-            or "In-Network",
+            preferred_network=validated_data.get("preferred_network", "").strip(),
         )
         return user
 
@@ -95,8 +97,10 @@ class LoginSerializer(serializers.Serializer):
         email = attrs.get("email", "").strip().lower()
         password = attrs.get("password", "")
 
-        user_obj = User.objects.filter(email__iexact=email).first()
-        username = user_obj.username if user_obj else email
+        user_obj = User.objects.filter(
+            Q(email__iexact=email) | Q(username__iexact=email)
+        ).first()
+        username = user_obj.username if user_obj else email[:150]
         user = authenticate(username=username, password=password)
         if not user:
             raise serializers.ValidationError(

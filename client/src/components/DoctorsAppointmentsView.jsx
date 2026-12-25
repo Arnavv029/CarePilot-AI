@@ -99,13 +99,13 @@ export default function DoctorsAppointmentsView({ user }) {
         lng: userCoords?.lng,
       });
       setDoctors(list || []);
-      if (list?.length > 0 && !chatDoctor) {
-        setChatDoctor(list[0]);
+      if (list?.length > 0) {
+        setChatDoctor((prev) => prev || list[0]);
       }
     } catch {
       setDoctors([]);
     }
-  }, [specialty, searchQuery, availableTodayOnly, userCoords, chatDoctor]);
+  }, [specialty, searchQuery, availableTodayOnly, userCoords]);
 
   const handleUseGPS = () => {
     if (!navigator.geolocation) {

@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.db import connection
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -6,6 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from chat.services.gemini_service import is_gemini_configured
+from navigator.management.commands.seed_healthcare_data import (
+    ensure_healthcare_data_seeded,
+)
 
 from .models import (
     Doctor,
@@ -57,12 +61,15 @@ class HealthCheckView(APIView):
     """Health check reporting backend readiness and Gemini API configuration."""
 
     def get(self, request):
+        db_vendor = connection.vendor
         return Response(
             {
                 "status": "ok",
                 "service": "Smart Healthcare Navigator API",
                 "gemini_configured": is_gemini_configured(),
                 "gemini_model": getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite"),
+                "database_backend": db_vendor,
+                "persistent_db": db_vendor != "sqlite",
             }
         )
 
@@ -71,6 +78,8 @@ class ProcedureListView(APIView):
     """Search and filter reference medical procedures for cost comparison."""
 
     def get(self, request):
+        if not MedicalProcedure.objects.exists():
+            ensure_healthcare_data_seeded()
         qs = MedicalProcedure.objects.all()
         query = (request.query_params.get("q") or "").strip()
         category = (request.query_params.get("category") or "").strip()
@@ -91,6 +100,8 @@ class MedicationListView(APIView):
     """Search reference brand-vs-generic prescription savings options."""
 
     def get(self, request):
+        if not MedicationOption.objects.exists():
+            ensure_healthcare_data_seeded()
         qs = MedicationOption.objects.all()
         query = (request.query_params.get("q") or "").strip()
 
@@ -119,6 +130,8 @@ class TreatmentListView(APIView):
     """List treatments and diagnostic packages for itemized quotation estimation."""
 
     def get(self, request):
+        if not TreatmentCostDataset.objects.exists():
+            ensure_healthcare_data_seeded()
         qs = TreatmentCostDataset.objects.all()
         query = (request.query_params.get("q") or "").strip()
         category = (request.query_params.get("category") or "").strip()
@@ -157,6 +170,8 @@ class FacilityDiscoveryView(APIView):
     """Location-aware discovery of hospitals, clinics, diagnostic centers, and labs."""
 
     def get(self, request):
+        if not Facility.objects.exists():
+            ensure_healthcare_data_seeded()
         qs = Facility.objects.all()
         city = (request.query_params.get("city") or "").strip()
         facility_type = (request.query_params.get("type") or "").strip()
@@ -204,6 +219,8 @@ class DoctorDiscoveryView(APIView):
     """Location-aware discovery of nearby doctors with specialty, fee, and availability filters."""
 
     def get(self, request):
+        if not Doctor.objects.exists():
+            ensure_healthcare_data_seeded()
         qs = Doctor.objects.select_related("hospital").all()
         city = (request.query_params.get("city") or "").strip()
         specialty = (request.query_params.get("specialty") or "").strip()
@@ -252,6 +269,8 @@ class CompareHospitalsView(APIView):
         )
 
     def post(self, request):
+        if not Facility.objects.exists():
+            ensure_healthcare_data_seeded()
         serializer = CompareHospitalsRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -291,6 +310,8 @@ class LabTestCatalogView(APIView):
     """Browse diagnostic lab tests & preventive packages for home sample collection."""
 
     def get(self, request):
+        if not LabTestCatalog.objects.exists():
+            ensure_healthcare_data_seeded()
         qs = LabTestCatalog.objects.all()
         query = (request.query_params.get("q") or "").strip()
         category = (request.query_params.get("category") or "").strip()

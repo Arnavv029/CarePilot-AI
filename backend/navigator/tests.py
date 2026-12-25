@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 from navigator.models import (
     Doctor,
     Facility,
+    LabTestCatalog,
     MedicalProcedure,
     MedicationOption,
     TreatmentCostDataset,
@@ -88,6 +89,8 @@ class NavigatorApiTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data["status"], "ok")
         self.assertIn("gemini_configured", res.data)
+        self.assertIn("database_backend", res.data)
+        self.assertIn("persistent_db", res.data)
 
     def test_cost_calculator_in_network(self):
         result = calculate_out_of_pocket(
@@ -216,3 +219,56 @@ class NavigatorApiTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(len(res.data), 1)
         self.assertIn("distance_km", res.data[0])
+
+    def test_hospital_comparison_prefers_in_budget_affordable_over_high_price(self):
+        cmp_res = self.client.post(
+            reverse("navigator-compare"),
+            {
+                "facility_ids": [self.f1.id, self.f2.id],
+                "disease_id": "knee_arthritis",
+                "treatment_id": self.treatment.id,
+                "patient_budget_inr": 65000,
+                "preferred_location": "All Bhopal",
+                "preferred_hospital_type": "Any",
+                "city": "Bhopal",
+            },
+            format="json",
+        )
+        self.assertEqual(cmp_res.status_code, 200)
+        results = cmp_res.data["results"]
+        self.assertEqual(len(results), 2)
+        # Trust Hospital (~57.6k, within 65k budget) must rank #1 over Corporate (~105.6k, over budget)
+        self.assertEqual(results[0]["name"], "Trust Hospital")
+        self.assertTrue(results[0]["is_recommended"])
+        self.assertTrue(results[0]["budget_match"])
+        self.assertFalse(results[1]["budget_match"])
+
+    def test_auto_seed_on_empty_navigator_tables(self):
+        # Simulate fresh deployment where navigator tables are empty
+        Doctor.objects.all().delete()
+        Facility.objects.all().delete()
+        LabTestCatalog.objects.all().delete()
+        MedicalProcedure.objects.all().delete()
+        MedicationOption.objects.all().delete()
+        TreatmentCostDataset.objects.all().delete()
+
+        fac_res = self.client.get(reverse("navigator-facilities"), {"city": "Bhopal"})
+        doc_res = self.client.get(reverse("navigator-doctors"), {"city": "Bhopal"})
+        lab_res = self.client.get(reverse("navigator-lab-tests"))
+        proc_res = self.client.get(reverse("navigator-procedures"))
+        med_res = self.client.get(reverse("navigator-medications"))
+        treat_res = self.client.get(reverse("navigator-treatments"))
+
+        self.assertEqual(fac_res.status_code, 200)
+        self.assertEqual(doc_res.status_code, 200)
+        self.assertEqual(lab_res.status_code, 200)
+        self.assertEqual(proc_res.status_code, 200)
+        self.assertEqual(med_res.status_code, 200)
+        self.assertEqual(treat_res.status_code, 200)
+
+        self.assertGreaterEqual(len(fac_res.data), 9)
+        self.assertGreaterEqual(len(doc_res.data), 7)
+        self.assertGreaterEqual(len(lab_res.data), 7)
+        self.assertGreaterEqual(len(proc_res.data), 6)
+        self.assertGreaterEqual(len(med_res.data), 4)
+        self.assertGreaterEqual(len(treat_res.data), 6)

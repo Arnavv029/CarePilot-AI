@@ -162,7 +162,8 @@ export default function HomeLabTestsView({ user, onAskAI }) {
   };
 
   const selectedTestsList = tests.filter((t) => selectedTestIds.includes(t.id));
-  const selectedLab = labs[0] || null;
+  const selectedLab =
+    labs.find((l) => String(l.id) === String(selectedLabId)) || labs[0] || null;
   const testsSubtotal = selectedTestsList.reduce(
     (sum, t) => sum + Number(t.base_price || 0),
     0
@@ -652,7 +653,30 @@ export default function HomeLabTestsView({ user, onAskAI }) {
                   </div>
                 </div>
 
-                {/* 2. Collection Mode: Home Sample Pickup vs Visit Lab Center */}
+                {/* 2. Lab Partner Selection */}
+                {labs.length > 0 && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Diagnostic Lab Partner (Bhopal NABL)
+                    </label>
+                    <select
+                      value={selectedLab ? String(selectedLab.id) : ""}
+                      onChange={(e) => setSelectedLabId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900"
+                    >
+                      {labs.map((lab) => (
+                        <option key={lab.id} value={String(lab.id)}>
+                          {lab.name} ({lab.area}) —{" "}
+                          {Number(lab.home_collection_fee) === 0
+                            ? "Free Home Pickup"
+                            : `₹${Number(lab.home_collection_fee)} Home Pickup`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* 3. Collection Mode: Home Sample Pickup vs Visit Lab Center */}
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Sample Collection Method

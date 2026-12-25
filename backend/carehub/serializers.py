@@ -224,39 +224,3 @@ class SavedQuotationSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]
-
-
-class EmergencyDispatchSerializer(serializers.ModelSerializer):
-    hospital_name = serializers.CharField(source="hospital.name", read_only=True)
-    hospital_area = serializers.CharField(source="hospital.area", read_only=True)
-    hospital_address = serializers.CharField(source="hospital.address", read_only=True)
-
-    class Meta:
-        model = EmergencyDispatch
-        fields = [
-            "id",
-            "hospital",
-            "hospital_name",
-            "hospital_area",
-            "hospital_address",
-            "patient_name",
-            "contact_number",
-            "pickup_address",
-            "latitude",
-            "longitude",
-            "emergency_type",
-            "notes",
-            "ambulance_unit",
-            "driver_name",
-            "eta_minutes",
-            "status",
-            "created_at",
-        ]
-        read_only_fields = [
-            "id",
-            "ambulance_unit",
-            "driver_name",
-            "eta_minutes",
-            "status",
-            "created_at",
-        ]

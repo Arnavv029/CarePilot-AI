@@ -15,15 +15,6 @@ import {
 } from "lucide-react";
 import { api } from "../services/api";
 
-const PLAN_TYPES = [
-  "PPO",
-  "HDHP / HSA",
-  "HMO",
-  "EPO",
-  "Medicare / Medicaid",
-  "Uninsured / Self-Pay",
-];
-
 export default function AuthPages({
   mode,
   onSwitchMode,
@@ -36,8 +27,6 @@ export default function AuthPages({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [insurancePlanType, setInsurancePlanType] = useState("PPO");
-  const [preferredNetwork, setPreferredNetwork] = useState("In-Network");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -63,16 +52,15 @@ export default function AuthPages({
 
     setLoading(true);
     try {
+      const normalizedEmail = email.trim().toLowerCase();
       const data = isRegister
         ? await api.register({
             full_name: fullName.trim(),
-            email: email.trim(),
+            email: normalizedEmail,
             password,
-            insurance_plan_type: insurancePlanType,
-            preferred_network: preferredNetwork,
           })
         : await api.login({
-            email: email.trim(),
+            email: normalizedEmail,
             password,
           });
       onAuthSuccess(data.user);
@@ -230,13 +218,19 @@ export default function AuthPages({
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {isRegister && (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="auth-full-name"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
                   Full Name
                 </label>
                 <div className="relative">
                   <User className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
                   <input
+                    id="auth-full-name"
+                    name="name"
                     type="text"
+                    autoComplete="name"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
@@ -248,13 +242,19 @@ export default function AuthPages({
             )}
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="auth-email"
+                className="mb-1.5 block text-xs font-semibold text-slate-700"
+              >
                 Email Address
               </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
                 <input
+                  id="auth-email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -265,13 +265,19 @@ export default function AuthPages({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="auth-password"
+                className="mb-1.5 block text-xs font-semibold text-slate-700"
+              >
                 Password
               </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
                 <input
+                  id="auth-password"
+                  name="password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete={isRegister ? "new-password" : "current-password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -296,57 +302,28 @@ export default function AuthPages({
             </div>
 
             {isRegister && (
-              <>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Confirm Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Re-enter password"
-                      className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3.5 text-sm text-slate-900 focus:border-[#0C546E] focus:outline-none focus:ring-2 focus:ring-[#0C546E]/15"
-                    />
-                  </div>
+              <div>
+                <label
+                  htmlFor="auth-confirm-password"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
+                  <input
+                    id="auth-confirm-password"
+                    name="confirm-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
+                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3.5 text-sm text-slate-900 focus:border-[#0C546E] focus:outline-none focus:ring-2 focus:ring-[#0C546E]/15"
+                  />
                 </div>
-
-                <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-[#FAFBFD] p-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      Insurance Plan
-                    </label>
-                    <select
-                      value={insurancePlanType}
-                      onChange={(e) => setInsurancePlanType(e.target.value)}
-                      className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-[#0C546E] focus:outline-none"
-                    >
-                      {PLAN_TYPES.map((plan) => (
-                        <option key={plan} value={plan}>
-                          {plan}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      Network Preference
-                    </label>
-                    <select
-                      value={preferredNetwork}
-                      onChange={(e) => setPreferredNetwork(e.target.value)}
-                      className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-[#0C546E] focus:outline-none"
-                    >
-                      <option value="In-Network">In-Network</option>
-                      <option value="Out-of-Network">Out-of-Network</option>
-                      <option value="Uninsured / Self-Pay">Self-Pay</option>
-                    </select>
-                  </div>
-                </div>
-              </>
+              </div>
             )}
 
             <button

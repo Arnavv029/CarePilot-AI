@@ -395,12 +395,59 @@ def predict_and_rank_hospitals(
     results.sort(key=lambda x: x["_internal_score"], reverse=True)
 
     lowest_cost_id = min(results, key=lambda x: x["estimated_treatment_cost"])["id"]
+    highest_cost = max(r["estimated_treatment_cost"] for r in results)
+    min_cost = min(r["estimated_treatment_cost"] for r in results)
+    cost_span = max(highest_cost - min_cost, 1.0)
     closest_id = min(results, key=lambda x: x["distance_km"])["id"]
+    min_dist = min(r["distance_km"] for r in results)
+    max_dist = max(r["distance_km"] for r in results)
+    dist_span = max(max_dist - min_dist, 0.1)
     top_rated_id = max(results, key=lambda x: x["rating"])["id"]
+    min_ml = min(r["_internal_score"] for r in results)
+    max_ml = max(r["_internal_score"] for r in results)
+    ml_span = max(max_ml - min_ml, 1.0)
+
+    budget_val = max(float(patient_budget_inr), 1.0)
+    for r in results:
+        quote_val = float(r["estimated_treatment_cost"])
+        specialty_pts = 22.0 if r["specialty_match"] else 0.0
+
+        if r["budget_match"]:
+            budget_pts = 28.0
+        else:
+            over_ratio = (quote_val - budget_val) / budget_val
+            budget_pts = -min(34.0, over_ratio * 45.0)
+
+        # Reward lower-cost hospitals so high-priced options don't dominate solely on rating
+        affordability_pts = ((highest_cost - quote_val) / cost_span) * 24.0
+
+        rating_norm = min(max((float(r["rating"]) - 3.5) / 1.5, 0.0), 1.0)
+        ml_norm = (r["_internal_score"] - min_ml) / ml_span
+        nabh_pts = 4.0 if r["nabh_accredited"] else 0.0
+        quality_pts = (rating_norm * 12.0) + (ml_norm * 6.0) + nabh_pts
+
+        dist_norm = 1.0 - ((float(r["distance_km"]) - min_dist) / dist_span)
+        wait_pts = max(0.0, 1.0 - (float(r["avg_wait_mins"]) / 60.0)) * 2.0
+        convenience_pts = (dist_norm * 4.0) + wait_pts
+
+        r["_value_score"] = round(
+            specialty_pts + budget_pts + affordability_pts + quality_pts + convenience_pts,
+            2,
+        )
+
+    results.sort(
+        key=lambda x: (-x["_value_score"], x["estimated_treatment_cost"], -x["rating"])
+    )
 
     for idx, r in enumerate(results):
         r.pop("_internal_score", None)
+        r.pop("_value_score", None)
         reasons = []
+        savings_vs_max = round(highest_cost - float(r["estimated_treatment_cost"]), 0)
+        if idx == 0 and savings_vs_max >= 5000:
+            reasons.append(
+                f"Best quality-to-price value (saves ₹{int(savings_vs_max):,} vs. highest-priced option)"
+            )
         if r["specialty_match"]:
             reasons.append(f"Specializes in {disease_entry['disease']}")
         if r["budget_match"]:
@@ -411,10 +458,10 @@ def predict_and_rank_hospitals(
             reasons.append(
                 f"Est. ₹{int(r['estimated_treatment_cost']):,} (above ₹{int(patient_budget_inr):,} budget)"
             )
-        if r["id"] == top_rated_id:
-            reasons.append(f"Highest patient rating ({r['rating']}/5)")
         if r["id"] == lowest_cost_id:
             reasons.append("Most affordable estimated treatment cost")
+        if r["id"] == top_rated_id:
+            reasons.append(f"Highest patient rating ({r['rating']}/5)")
         if r["id"] == closest_id:
             reasons.append(f"Nearest to {preferred_location} ({r['distance_km']} km)")
         if r["nabh_accredited"]:

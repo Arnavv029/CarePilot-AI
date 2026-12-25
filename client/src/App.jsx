@@ -96,13 +96,24 @@ export default function App() {
       }
 
       try {
-        const me = await api.getMe();
+        let me;
+        try {
+          me = await api.getMe();
+        } catch (firstErr) {
+          if (firstErr?.status === 401 || firstErr?.status === 403) {
+            throw firstErr;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          me = await api.getMe();
+        }
         if (!active) return;
         setUser(me);
         hydrateInsuranceFromUser(me);
         await loadWorkspaceData();
-      } catch {
-        setAuthToken("");
+      } catch (err) {
+        if (err?.status === 401 || err?.status === 403) {
+          setAuthToken("");
+        }
         if (active) setUser(null);
       } finally {
         if (active) setAuthChecking(false);
